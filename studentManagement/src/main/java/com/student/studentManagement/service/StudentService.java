@@ -13,4 +13,8 @@ public interface StudentService {
     Student getStudentByAdmissionNo(String admissionNo);
 
     void deleteStudentById(Long id);
+
+    Student updateStudent(Long id, Student student);
+
+    List<Student> searchStudents(String keyword, String department, Integer year);
 }
