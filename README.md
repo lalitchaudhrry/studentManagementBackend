@@ -35,3 +35,8 @@ DB_PASSWORD=your-mysql-password ./mvnw spring-boot:run
 | `DEMO_MODE` | `false`. If `true`, the table is filled with made-up students and **reset every night** |
 
 Run the tests with `./mvnw test`. They use an in-memory database, so MySQL is not needed.
+
+## Run it on AWS
+
+`deploy/` holds what the live API uses: `docker-compose.yml` starts the jar next to another small app on one server,
+with strict memory limits, and `aws.yaml` (CloudFormation) gives it a public HTTPS address through API Gateway.

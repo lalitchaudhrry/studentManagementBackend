@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Public HTTPS address for the student API. API Gateway forwards requests privately to port 8081
+  on a server that already exists. This stack does not create or change the server.
+
+Parameters:
+  ServerFirewall: {Type: AWS::EC2::SecurityGroup::Id, Description: Security group of the server}
+  GatewayFirewall: {Type: AWS::EC2::SecurityGroup::Id, Description: Security group of the VPC link}
+  NamespaceId: {Type: String, Description: Existing Cloud Map namespace}
+  VpcLinkId: {Type: String, Description: Existing API Gateway VPC link}
+  ServerPrivateIp: {Type: String}
+
+Resources:
+  OpenPort:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref ServerFirewall
+      IpProtocol: tcp
+      FromPort: 8081
+      ToPort: 8081
+      SourceSecurityGroupId: !Ref GatewayFirewall
+      Description: Student API from API Gateway
+  ApiName:
+    Type: AWS::ServiceDiscovery::Service
+    Properties: {Name: student-api, NamespaceId: !Ref NamespaceId, Type: HTTP}
+  ApiAddress:
+    Type: AWS::ServiceDiscovery::Instance
+    Properties:
+      ServiceId: !Ref ApiName
+      InstanceAttributes:
+        AWS_INSTANCE_IPV4: !Ref ServerPrivateIp
+        AWS_INSTANCE_PORT: "8081"
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties: {Name: student-portal, ProtocolType: HTTP}
+  ToServer:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: HTTP_PROXY
+      IntegrationMethod: ANY
+      IntegrationUri: !GetAtt ApiName.Arn
+      ConnectionType: VPC_LINK
+      ConnectionId: !Ref VpcLinkId
+      PayloadFormatVersion: "1.0"
+  EveryRequest:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: $default
+      Target: !Sub integrations/${ToServer}
+  Live:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: # keeps a flood of requests away from the shared server
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
+
+Outputs:
+  ApiUrl:
+    Value: !GetAtt Api.ApiEndpoint

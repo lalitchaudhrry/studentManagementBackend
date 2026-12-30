@@ -1,0 +1,37 @@
+# The API on a small server it shares with another app.
+# It uses that app's MySQL container, with its own database and its own user.
+# Needs a .env file with DB_PASSWORD, and app.jar next to this file.
+services:
+  api:
+    image: eclipse-temurin:17-jre
+    container_name: student-portal-api
+    restart: unless-stopped
+    user: "1002:1002"
+    command: java -jar /app.jar
+    # Hard limits, so a problem here cannot take the other app down
+    mem_limit: 300m
+    memswap_limit: 450m
+    cpus: 0.8
+    oom_score_adj: 800
+    environment:
+      JAVA_TOOL_OPTIONS: >-
+        -Xmx96m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+        -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m
+      DB_URL: jdbc:mysql://db:3306/student_portal
+      DB_USERNAME: student_portal
+      DB_PASSWORD: ${DB_PASSWORD:?set it in .env}
+      DEMO_MODE: "true"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SERVER_TOMCAT_THREADS_MAX: 10
+    volumes:
+      - ./app.jar:/app.jar:ro
+    ports:
+      - "8081:9000"
+    networks: [shared]
+    logging:
+      options: {max-size: 5m, max-file: "2"}
+
+networks:
+  shared:
+    name: springbites_default
+    external: true
